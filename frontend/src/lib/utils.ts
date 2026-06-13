@@ -17,17 +17,24 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+export const GRADE_THRESHOLDS = { A: 88, B: 75, C: 60 } as const;
+export const COLOR_THRESHOLDS = { good: 80, ok: 60 } as const;
+
 export function scoreToColor(score: number): string {
-  if (score >= 80) return "text-emerald-500";
-  if (score >= 60) return "text-amber-500";
+  if (score >= COLOR_THRESHOLDS.good) return "text-emerald-500";
+  if (score >= COLOR_THRESHOLDS.ok) return "text-amber-500";
   return "text-red-500";
 }
 
 export function scoreToGrade(score: number): string {
-  if (score >= 88) return "A";
-  if (score >= 75) return "B";
-  if (score >= 60) return "C";
+  if (score >= GRADE_THRESHOLDS.A) return "A";
+  if (score >= GRADE_THRESHOLDS.B) return "B";
+  if (score >= GRADE_THRESHOLDS.C) return "C";
   return "D";
+}
+
+export function formatMetricValue(value: number): string {
+  return value < 1 ? value.toFixed(2) : value.toFixed(1);
 }
 
 export function metricInRange(

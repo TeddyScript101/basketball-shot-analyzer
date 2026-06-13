@@ -57,15 +57,13 @@ export function VideoPreviewPlayer({ src, startTime = 0, endTime = 0, onDuration
     };
   }, [onDurationLoaded, startTime, endTime, clipActive, clipDuration]);
 
-  // Seek to startTime when clip boundaries change, but only if outside range
+  // Always seek to startTime when clip boundaries change
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !isFinite(video.duration) || video.duration === 0) return;
     if (!clipActive) return;
-    const ct = video.currentTime;
-    if (ct < startTime || ct >= endTime) {
-      video.currentTime = startTime;
-    }
+    video.currentTime = startTime;
+    setClipProgress(0);
   }, [startTime, endTime, clipActive]);
 
   const togglePlay = () => {

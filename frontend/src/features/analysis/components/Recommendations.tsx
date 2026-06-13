@@ -1,12 +1,13 @@
+import type React from "react";
 import { AlertTriangle, Info, CheckCircle } from "lucide-react";
-import type { Recommendation } from "@/types";
+import type { Recommendation, Priority } from "@/types";
 import { cn } from "@/lib/utils";
 
 interface Props {
   recommendations: Recommendation[];
 }
 
-const PRIORITY_CONFIG = {
+const PRIORITY_CONFIG: Record<Priority, { icon: React.ElementType; label: string; color: string; bg: string; border: string }> = {
   1: {
     icon: AlertTriangle,
     label: "High Priority",
@@ -36,7 +37,7 @@ export function Recommendations({ recommendations }: Props) {
       <h3 className="font-semibold">Coach Feedback</h3>
       <div className="space-y-3">
         {recommendations.map((rec) => {
-          const cfg = PRIORITY_CONFIG[rec.priority as 1 | 2 | 3] ?? PRIORITY_CONFIG[3];
+          const cfg = PRIORITY_CONFIG[rec.priority];
           const Icon = cfg.icon;
           return (
             <div
