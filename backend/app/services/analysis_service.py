@@ -7,70 +7,22 @@ from sqlalchemy import select
 from ..db.session import AsyncSessionLocal
 from ..models.video import Video, VideoStatus
 from ..models.analysis import Analysis, Metric, Recommendation
-from ..cv.pose_analyzer import PoseAnalyzer
+from ..cv.pose_analyzer import PoseAnalyzer, METRIC_IDEAL_RANGES
 from ..cv.recommendations import generate_recommendations
 from ..core.config import settings
 
 _analysis_semaphore = asyncio.Semaphore(2)
 
 
+_r = METRIC_IDEAL_RANGES
 METRIC_DEFINITIONS = [
-    {
-        "key": "release_angle",
-        "name": "Release Angle",
-        "unit": "degrees",
-        "ideal_min": 45.0,
-        "ideal_max": 55.0,
-        "attr": "release_angle",
-    },
-    {
-        "key": "elbow_angle",
-        "name": "Elbow Angle at Release",
-        "unit": "degrees",
-        "ideal_min": 155.0,
-        "ideal_max": 175.0,
-        "attr": "elbow_angle_at_release",
-    },
-    {
-        "key": "knee_angle",
-        "name": "Knee Bend at Setup",
-        "unit": "degrees",
-        "ideal_min": 70.0,
-        "ideal_max": 120.0,
-        "attr": "knee_angle_at_setup",
-    },
-    {
-        "key": "shoulder_alignment",
-        "name": "Shoulder Alignment",
-        "unit": "deviation",
-        "ideal_min": 0.0,
-        "ideal_max": 3.0,
-        "attr": "shoulder_alignment",
-    },
-    {
-        "key": "shot_duration",
-        "name": "Shot Duration",
-        "unit": "seconds",
-        "ideal_min": 0.4,
-        "ideal_max": 0.9,
-        "attr": "shot_duration_seconds",
-    },
-    {
-        "key": "jump_height",
-        "name": "Jump Height Estimate",
-        "unit": "normalized",
-        "ideal_min": 0.02,
-        "ideal_max": 0.18,
-        "attr": "jump_height_estimate",
-    },
-    {
-        "key": "release_consistency",
-        "name": "Motion Smoothness",
-        "unit": "score",
-        "ideal_min": 75.0,
-        "ideal_max": 100.0,
-        "attr": "release_consistency",
-    },
+    {"key": "release_angle",       "name": "Release Angle",         "unit": "degrees",    "ideal_min": _r["release_angle"][0], "ideal_max": _r["release_angle"][1], "attr": "release_angle"},
+    {"key": "elbow_angle",         "name": "Elbow Angle at Release", "unit": "degrees",    "ideal_min": _r["elbow_angle"][0],   "ideal_max": _r["elbow_angle"][1],   "attr": "elbow_angle_at_release"},
+    {"key": "knee_angle",          "name": "Knee Bend at Setup",     "unit": "degrees",    "ideal_min": _r["knee_angle"][0],    "ideal_max": _r["knee_angle"][1],    "attr": "knee_angle_at_setup"},
+    {"key": "shoulder_alignment",  "name": "Shoulder Alignment",     "unit": "deviation",  "ideal_min": _r["shoulder"][0],      "ideal_max": _r["shoulder"][1],      "attr": "shoulder_alignment"},
+    {"key": "shot_duration",       "name": "Shot Duration",          "unit": "seconds",    "ideal_min": 0.4,                    "ideal_max": 0.9,                    "attr": "shot_duration_seconds"},
+    {"key": "jump_height",         "name": "Jump Height Estimate",   "unit": "normalized", "ideal_min": 0.02,                   "ideal_max": 0.18,                   "attr": "jump_height_estimate"},
+    {"key": "release_consistency", "name": "Motion Smoothness",      "unit": "score",      "ideal_min": _r["consistency"][0],   "ideal_max": _r["consistency"][1],   "attr": "release_consistency"},
 ]
 
 

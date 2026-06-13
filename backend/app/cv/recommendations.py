@@ -12,6 +12,7 @@ class Recommendation:
 def generate_recommendations(metrics: ShootingMetrics) -> list[Recommendation]:
     recs: list[Recommendation] = []
 
+    # Release angle: multi-condition
     if metrics.release_angle is not None:
         angle = metrics.release_angle
         if angle < 40:
@@ -43,18 +44,7 @@ def generate_recommendations(metrics: ShootingMetrics) -> list[Recommendation]:
                 priority=2,
             ))
 
-    if metrics.elbow_angle_at_release is not None:
-        angle = metrics.elbow_angle_at_release
-        if angle < 140:
-            recs.append(Recommendation(
-                text=(
-                    f"Arm not fully extending through the shot ({angle:.0f}° at release). "
-                    "Drive the elbow toward full extension (155-175°) for maximum power transfer."
-                ),
-                metric_key="elbow_angle",
-                priority=1,
-            ))
-
+    # Knee bend: multi-condition
     if metrics.knee_angle_at_setup is not None:
         angle = metrics.knee_angle_at_setup
         if angle > 130:
@@ -76,36 +66,53 @@ def generate_recommendations(metrics: ShootingMetrics) -> list[Recommendation]:
                 priority=2,
             ))
 
-    if metrics.shoulder_alignment is not None and metrics.shoulder_alignment > 5.0:
-        recs.append(Recommendation(
-            text=(
-                f"Shoulders are uneven (deviation: {metrics.shoulder_alignment:.1f}). "
+    # Simple threshold checks: (value, threshold, compare_op, text_fn, metric_key, priority)
+    simple_checks = [
+        (
+            metrics.elbow_angle_at_release,
+            140, "lt",
+            lambda v: (
+                f"Arm not fully extending through the shot ({v:.0f}° at release). "
+                "Drive the elbow toward full extension (155-175°) for maximum power transfer."
+            ),
+            "elbow_angle", 1,
+        ),
+        (
+            metrics.shoulder_alignment,
+            5.0, "gt",
+            lambda v: (
+                f"Shoulders are uneven (deviation: {v:.1f}). "
                 "Level shoulders keep your shot aligned and reduce lateral drift."
             ),
-            metric_key="shoulder_alignment",
-            priority=2,
-        ))
-
-    if metrics.release_consistency is not None and metrics.release_consistency < 65.0:
-        recs.append(Recommendation(
-            text=(
-                f"Release consistency score is low ({metrics.release_consistency:.0f}/100). "
+            "shoulder_alignment", 2,
+        ),
+        (
+            metrics.release_consistency,
+            65.0, "lt",
+            lambda v: (
+                f"Release consistency score is low ({v:.0f}/100). "
                 "Practice form shooting from 3 feet with slow, deliberate repetitions "
                 "to build a repeatable muscle-memory release."
             ),
-            metric_key="consistency",
-            priority=1,
-        ))
-
-    if metrics.jump_height_estimate is not None and metrics.jump_height_estimate < 0.02:
-        recs.append(Recommendation(
-            text=(
+            "consistency", 1,
+        ),
+        (
+            metrics.jump_height_estimate,
+            0.02, "lt",
+            lambda _: (
                 "Minimal vertical detected. Incorporating leg drive into your shot "
                 "reduces reliance on arm strength and improves arc."
             ),
-            metric_key="jump_height",
-            priority=3,
-        ))
+            "jump_height", 3,
+        ),
+    ]
+
+    for value, threshold, op, text_fn, key, priority in simple_checks:
+        if value is None:
+            continue
+        triggered = (op == "lt" and value < threshold) or (op == "gt" and value > threshold)
+        if triggered:
+            recs.append(Recommendation(text=text_fn(value), metric_key=key, priority=priority))
 
     if not recs:
         recs.append(Recommendation(

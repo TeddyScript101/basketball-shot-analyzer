@@ -15,15 +15,21 @@ from ..schemas.analysis import AnalysisResponse, AnalysisListItem
 router = APIRouter(prefix="/analyses", tags=["Analyses"])
 
 
+def _user_analyses_query(user_id: int):
+    return (
+        select(Analysis)
+        .join(Video, Analysis.video_id == Video.id)
+        .where(Video.user_id == user_id)
+    )
+
+
 @router.get("", response_model=list[AnalysisListItem])
 async def list_analyses(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     result = await db.execute(
-        select(Analysis)
-        .join(Video, Analysis.video_id == Video.id)
-        .where(Video.user_id == current_user.id)
+        _user_analyses_query(current_user.id)
         .options(selectinload(Analysis.video))
         .order_by(Analysis.created_at.desc())
     )
@@ -49,9 +55,8 @@ async def get_analysis(
     current_user: User = Depends(get_current_user),
 ):
     result = await db.execute(
-        select(Analysis)
-        .join(Video, Analysis.video_id == Video.id)
-        .where(Analysis.id == analysis_id, Video.user_id == current_user.id)
+        _user_analyses_query(current_user.id)
+        .where(Analysis.id == analysis_id)
         .options(
             selectinload(Analysis.metrics),
             selectinload(Analysis.recommendations),
