@@ -308,6 +308,7 @@ class PoseAnalyzer:
     def _detect_release_frame(self, frames_data: list[FrameData], arm: dict) -> int:
         search_end = max(1, int(len(frames_data) * 0.85))
         scores = []
+        geometric_scores = []
         for fd in frames_data[:search_end]:
             lm = fd.landmarks
             wrist = lm[arm["wrist"]]
@@ -324,8 +325,14 @@ class PoseAnalyzer:
             # later frames when MediaPipe grows more confident, causing the detector to
             # pick post-landing follow-through frames instead of the actual release.
             vis_gate = 1.0 if vis >= 0.3 else 0.0
-            scores.append((wrist_height * 0.65 + extension * 0.35) * vis_gate)
+            geometric = wrist_height * 0.65 + extension * 0.35
+            geometric_scores.append(geometric)
+            scores.append(geometric * vis_gate)
 
+        # In dim or side-on footage no frame may pass the gate; argmax over all
+        # zeros would silently pick frame 0, so fall back to geometry alone.
+        if not any(scores):
+            return int(np.argmax(geometric_scores))
         return int(np.argmax(scores))
 
     def _compute_metrics(self, frames_data: list[FrameData], fps: float) -> ShootingMetrics:
