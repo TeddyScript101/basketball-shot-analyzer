@@ -40,7 +40,8 @@ async def upload_video(
 
     if selected_start_time is not None and selected_end_time is not None:
         duration = selected_end_time - selected_start_time
-        if duration > settings.MAX_VIDEO_DURATION:
+        # Allow float error: a 3s window often arrives as 3.0000000000000004
+        if duration > settings.MAX_VIDEO_DURATION + 1e-3:
             raise HTTPException(
                 status_code=422,
                 detail=f"Clip duration {duration:.1f}s exceeds maximum of {settings.MAX_VIDEO_DURATION}s.",
