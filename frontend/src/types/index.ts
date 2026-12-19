@@ -38,11 +38,13 @@ export interface Metric {
   ideal_max: number | null;
 }
 
+export type Priority = 1 | 2 | 3;
+
 export interface Recommendation {
   id: number;
   recommendation_text: string;
   metric_key: string | null;
-  priority: number;
+  priority: Priority;
 }
 
 export interface Analysis {

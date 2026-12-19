@@ -15,6 +15,8 @@ export interface ClipState {
 }
 
 const MAX_DURATION = 3;
+// end - start for a 3s window is often 3.0000000000000004 in floating point
+const DURATION_EPSILON = 1e-3;
 
 export function useVideoClip() {
   const [clip, setClip] = useState<ClipState>({
@@ -67,7 +69,7 @@ export function useVideoClip() {
       startTime: start,
       endTime: end,
       clipDuration,
-      isValid: clipDuration > 0 && clipDuration <= MAX_DURATION,
+      isValid: clipDuration > 0 && clipDuration <= MAX_DURATION + DURATION_EPSILON,
     }));
   }, []);
 

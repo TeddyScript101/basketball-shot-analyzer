@@ -12,6 +12,15 @@ PoseLandmark = mp_pose.PoseLandmark
 ORANGE = (0, 165, 255)   # BGR
 ORANGE_LIGHT = (100, 200, 255)
 
+# Ideal ranges shared between scoring and metric display
+METRIC_IDEAL_RANGES: dict[str, tuple[float, float]] = {
+    "release_angle": (45.0, 55.0),
+    "elbow_angle":   (155.0, 175.0),
+    "knee_angle":    (70.0, 120.0),
+    "shoulder":      (0.0, 3.0),
+    "consistency":   (75.0, 100.0),
+}
+
 LANDMARK_SPEC = mp_drawing.DrawingSpec(color=ORANGE, thickness=2, circle_radius=3)
 CONNECTION_SPEC = mp_drawing.DrawingSpec(color=ORANGE_LIGHT, thickness=1)
 
@@ -201,7 +210,7 @@ class PoseAnalyzer:
             if lm.visibility < 0.3:
                 continue
             cv2.circle(frame, (int(lm.x * panel_w), int(lm.y * target_h)),
-                       3, ORANGE, -1, cv2.LINE_AA)
+                       2, ORANGE, -1, cv2.LINE_AA)
 
         # Title bar at top
         cv2.rectangle(frame, (0, 0), (panel_w, 34), (15, 15, 15), -1)
@@ -297,24 +306,33 @@ class PoseAnalyzer:
         }
 
     def _detect_release_frame(self, frames_data: list[FrameData], arm: dict) -> int:
-        # Only search the first 80% of frames — the actual release always comes
-        # before follow-through or post-shot walking.
-        search_end = max(1, int(len(frames_data) * 0.8))
+        search_end = max(1, int(len(frames_data) * 0.85))
         scores = []
+        geometric_scores = []
         for fd in frames_data[:search_end]:
             lm = fd.landmarks
             wrist = lm[arm["wrist"]]
             wrist_height = 1.0 - wrist.y
-            vis = max(0.1, wrist.visibility)
+            vis = wrist.visibility
 
             shoulder = lm_xy(lm[arm["shoulder"]])
             elbow = lm_xy(lm[arm["elbow"]])
             wrist_pos = lm_xy(lm[arm["wrist"]])
             elbow_angle = calculate_angle(shoulder, elbow, wrist_pos)
-            extension = elbow_angle / 180.0  # high when arm is extended (release), low when bent (dribble)
+            extension = elbow_angle / 180.0
 
-            scores.append((wrist_height * 0.65 + extension * 0.35) * vis)
+            # Visibility as binary gate (not multiplier): multiplying by vis inflates
+            # later frames when MediaPipe grows more confident, causing the detector to
+            # pick post-landing follow-through frames instead of the actual release.
+            vis_gate = 1.0 if vis >= 0.3 else 0.0
+            geometric = wrist_height * 0.65 + extension * 0.35
+            geometric_scores.append(geometric)
+            scores.append(geometric * vis_gate)
 
+        # In dim or side-on footage no frame may pass the gate; argmax over all
+        # zeros would silently pick frame 0, so fall back to geometry alone.
+        if not any(scores):
+            return int(np.argmax(geometric_scores))
         return int(np.argmax(scores))
 
     def _compute_metrics(self, frames_data: list[FrameData], fps: float) -> ShootingMetrics:
@@ -432,12 +450,13 @@ class PoseAnalyzer:
         return metrics
 
     def _compute_score(self, m: ShootingMetrics) -> float:
+        r = METRIC_IDEAL_RANGES
         component_weights = [
-            ("release_angle", m.release_angle, 45.0, 55.0, 20.0, 0.30),
-            ("elbow_angle", m.elbow_angle_at_release, 155.0, 175.0, 25.0, 0.27),
-            ("knee_angle", m.knee_angle_at_setup, 70.0, 120.0, 50.0, 0.08),
-            ("shoulder", m.shoulder_alignment, 0.0, 3.0, 8.0, 0.15),
-            ("consistency", m.release_consistency, 75.0, 100.0, 40.0, 0.20),
+            ("release_angle", m.release_angle,            *r["release_angle"], 20.0, 0.30),
+            ("elbow_angle",   m.elbow_angle_at_release,   *r["elbow_angle"],   25.0, 0.27),
+            ("knee_angle",    m.knee_angle_at_setup,      *r["knee_angle"],    50.0, 0.08),
+            ("shoulder",      m.shoulder_alignment,        *r["shoulder"],      8.0,  0.15),
+            ("consistency",   m.release_consistency,       *r["consistency"],   40.0, 0.20),
         ]
         total_score = 0.0
         total_weight = 0.0

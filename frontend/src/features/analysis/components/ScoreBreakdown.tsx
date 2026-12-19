@@ -1,4 +1,4 @@
-import { cn, scoreToColor, scoreToGrade } from "@/lib/utils";
+import { cn, scoreToColor, scoreToGrade, GRADE_THRESHOLDS, COLOR_THRESHOLDS } from "@/lib/utils";
 
 interface Props {
   score: number;
@@ -26,7 +26,7 @@ export function ScoreBreakdown({ score, shootingArm, framesAnalyzed, processingT
               cy="50"
               r="45"
               fill="none"
-              stroke={score >= 80 ? "#10b981" : score >= 60 ? "#f59e0b" : "#ef4444"}
+              stroke={score >= COLOR_THRESHOLDS.good ? "#10b981" : score >= COLOR_THRESHOLDS.ok ? "#f59e0b" : "#ef4444"}
               strokeWidth="8"
               strokeLinecap="round"
               strokeDasharray={circumference}
@@ -46,7 +46,7 @@ export function ScoreBreakdown({ score, shootingArm, framesAnalyzed, processingT
           <div>
             <span className={cn("text-4xl font-bold", color)}>{grade}</span>
             <p className="text-sm text-muted-foreground mt-0.5">
-              {score >= 88 ? "Excellent form" : score >= 75 ? "Good with room to improve" : score >= 60 ? "Focus on fundamentals" : "Significant improvements needed"}
+              {score >= GRADE_THRESHOLDS.A ? "Excellent form" : score >= GRADE_THRESHOLDS.B ? "Good with room to improve" : score >= GRADE_THRESHOLDS.C ? "Focus on fundamentals" : "Significant improvements needed"}
             </p>
           </div>
           <div className="space-y-1 text-sm text-muted-foreground">

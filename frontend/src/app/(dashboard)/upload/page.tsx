@@ -173,6 +173,12 @@ export default function UploadPage() {
               <span className="font-semibold text-amber-300">Best results:</span> Film from a 45–90° side angle. Front-on shots hide elbow extension and knee depth, reducing analysis accuracy.
             </p>
           </div>
+          <div className="bg-muted/50 border border-border rounded-lg px-4 py-3 flex items-start gap-2.5">
+            <span className="text-muted-foreground text-sm mt-0.5">⚠️</span>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Film yourself alone — broadcast or multi-player footage is not supported.
+            </p>
+          </div>
         </div>
       )}
 
