@@ -1,12 +1,13 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .core.config import settings
 from .api.router import api_router
+from .api.analyses import LEGACY_POSE_IMAGE_RE
 from .db.session import engine
 from .db.base import Base
 from .models import User, Video, VideoStatus, Analysis, Metric, Recommendation  # noqa: register models
@@ -36,6 +37,12 @@ app.add_middleware(
 
 @app.middleware("http")
 async def corp_for_uploads(request: Request, call_next):
+    # Legacy pose images (analysis_{id}_pose.jpg) are enumerable; they are only
+    # reachable via the random name assigned when their owner opens the analysis.
+    if request.url.path.startswith("/uploads/") and LEGACY_POSE_IMAGE_RE.match(
+        os.path.basename(request.url.path)
+    ):
+        return Response(status_code=404)
     response = await call_next(request)
     if request.url.path.startswith("/uploads/"):
         response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"

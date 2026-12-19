@@ -1,4 +1,5 @@
 import os
+import re
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -11,6 +12,9 @@ from ..models.user import User
 from ..models.video import Video
 from ..models.analysis import Analysis
 from ..schemas.analysis import AnalysisResponse, AnalysisListItem
+from ..services.analysis_service import new_pose_image_path
+
+LEGACY_POSE_IMAGE_RE = re.compile(r"^analysis_\d+_pose\.jpg$", re.IGNORECASE)
 
 router = APIRouter(prefix="/analyses", tags=["Analyses"])
 
@@ -66,6 +70,19 @@ async def get_analysis(
     analysis = result.scalar_one_or_none()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis not found")
+
+    # Pose images used to be named analysis_{id}_pose.jpg, which anyone could
+    # enumerate under the public /uploads mount. Move them to a random name the
+    # first time their owner opens the analysis.
+    if (
+        analysis.pose_image_path
+        and LEGACY_POSE_IMAGE_RE.match(os.path.basename(analysis.pose_image_path))
+        and os.path.exists(analysis.pose_image_path)
+    ):
+        new_path = new_pose_image_path()
+        os.replace(analysis.pose_image_path, new_path)
+        analysis.pose_image_path = new_path
+        await db.commit()
 
     response = AnalysisResponse.model_validate(analysis)
     if analysis.pose_image_path and os.path.exists(analysis.pose_image_path):

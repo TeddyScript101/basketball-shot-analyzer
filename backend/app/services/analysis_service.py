@@ -1,6 +1,7 @@
 import os
 import time
 import asyncio
+import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
@@ -60,9 +61,7 @@ async def _run_analysis_in_session(video_id: int, db: AsyncSession) -> None:
 
         # Generate pose visualization image (non-fatal)
         try:
-            pose_image_path = os.path.join(
-                settings.UPLOAD_DIR, f"analysis_{analysis.id}_pose.jpg"
-            )
+            pose_image_path = new_pose_image_path()
             with PoseAnalyzer() as viz_analyzer:
                 saved = viz_analyzer.generate_pose_image(shooting_metrics, pose_image_path)
             if saved:
@@ -105,3 +104,8 @@ def _run_cv_analysis(file_path: str):
     """Synchronous CV work executed in a thread pool."""
     with PoseAnalyzer() as analyzer:
         return analyzer.analyze_video(file_path)
+
+
+def new_pose_image_path() -> str:
+    # /uploads is public: names must not be guessable from sequential analysis ids
+    return os.path.join(settings.UPLOAD_DIR, f"pose_{uuid.uuid4().hex}.jpg")
